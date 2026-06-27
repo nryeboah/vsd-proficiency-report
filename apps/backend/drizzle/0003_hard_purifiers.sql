@@ -1,0 +1,2 @@
+ALTER TABLE `reports` MODIFY COLUMN `testType` enum('TB','Brucellosis','HA','Tuberculosis - Auramine O stain','Tuberculosis - Ziehl Neelsen stain','Hemagglutination Test','Hemagglutination Inhibition Test','Bacteria Identification','Brucellosis Test') NOT NULL;--> statement-breakpoint
+ALTER TABLE `testResults` MODIFY COLUMN `testType` enum('TB','Brucellosis','HA','Tuberculosis - Auramine O stain','Tuberculosis - Ziehl Neelsen stain','Hemagglutination Test','Hemagglutination Inhibition Test','Bacteria Identification','Brucellosis Test') NOT NULL;

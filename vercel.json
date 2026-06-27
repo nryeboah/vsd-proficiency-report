@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "apps/backend/package.json",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "apps/frontend/package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "client/dist"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "apps/backend/server/_core/index.ts"
+    },
+    {
+      "src": "/manus-storage/(.*)",
+      "dest": "apps/backend/server/_core/index.ts"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "apps/frontend/client/dist/index.html"
+    }
+  ]
+}

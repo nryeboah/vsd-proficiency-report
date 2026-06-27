@@ -1,0 +1,15 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "env": [
+    "DATABASE_URL",
+    "VITE_APP_ID",
+    "OAUTH_SERVER_URL",
+    "JWT_SECRET",
+    "BUILT_IN_FORGE_API_URL",
+    "BUILT_IN_FORGE_API_KEY",
+    "OWNER_NAME",
+    "OWNER_OPEN_ID",
+    "ADMIN_PASSWORD"
+  ]
+}

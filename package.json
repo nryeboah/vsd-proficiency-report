@@ -1,0 +1,10 @@
+{
+  "name": "vsd-pt-portal",
+  "version": "1.0.0",
+  "description": "VSD Proficiency Testing Portal - Full Stack",
+  "private": true,
+  "workspaces": [
+    "apps/backend",
+    "apps/frontend"
+  ]
+}

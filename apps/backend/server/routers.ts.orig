@@ -1,0 +1,181 @@
+import { z } from 'zod';
+import { TRPCError } from '@trpc/server';
+import * as db from './db';
+import { COOKIE_NAME } from "@shared/const";
+import { getSessionCookieOptions } from "./_core/cookies";
+import { systemRouter } from "./_core/systemRouter";
+import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+
+export const appRouter = router({
+    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
+  system: systemRouter,
+  auth: router({
+    me: publicProcedure.query(opts => opts.ctx.user),
+    logout: publicProcedure.mutation(({ ctx }) => {
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      return {
+        success: true,
+      } as const;
+    }),
+  }),
+
+  lab: router({
+    // Authenticate lab with token
+    authenticate: publicProcedure
+      .input(z.object({ token: z.string().min(1) }))
+      .mutation(async ({ input }) => {
+        const lab = await db.getLaboratoryByToken(input.token);
+        if (!lab) {
+          throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid access token' });
+        }
+        return { lab };
+      }),
+
+    // Get lab info by ID
+    getInfo: publicProcedure
+      .input(z.object({ labId: z.number() }))
+      .query(async ({ input }) => {
+        const lab = await db.getLaboratoryById(input.labId);
+        if (!lab) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Laboratory not found' });
+        }
+        return lab;
+      }),
+
+    // Get test results for a lab
+    getTestResults: publicProcedure
+      .input(z.object({ labId: z.number(), testType: z.enum(['Tuberculosis - Auramine O stain', 'Tuberculosis - Ziehl Neelsen stain', 'Hemagglutination Test', 'Hemagglutination Inhibition Test', 'Bacteria Identification', 'Brucellosis Test']).optional() }))
+      .query(async ({ input }) => {
+        return await db.getTestResultsByLab(input.labId, input.testType);
+      }),
+
+    // Get reports for a lab by year
+    getReports: publicProcedure
+      .input(z.object({ labId: z.number(), year: z.number().optional() }))
+      .query(async ({ input }) => {
+        return await db.getReportsByLab(input.labId, input.year);
+      }),
+
+    // Get available years for a lab
+    getYears: publicProcedure
+      .input(z.object({ labId: z.number() }))
+      .query(async ({ input }) => {
+        return await db.getYearsByLab(input.labId);
+      }),
+  }),
+
+  admin: router({
+    // Authenticate admin with password
+    authenticate: publicProcedure
+      .input(z.object({ password: z.string() }))
+      .mutation(async ({ input }) => {
+        const adminPassword = process.env.ADMIN_PASSWORD;
+        if (!adminPassword || input.password !== adminPassword) {
+          throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid admin password' });
+        }
+        return { success: true };
+      }),
+
+    // Get all laboratories
+    getAllLabs: publicProcedure.query(async () => {
+      return await db.getAllLaboratories();
+    }),
+
+    // Get lab by ID
+    getLabById: publicProcedure
+      .input(z.object({ labId: z.number() }))
+      .query(async ({ input }) => {
+        return await db.getLaboratoryById(input.labId);
+      }),
+
+    // Get test results for a specific lab
+    getLabTestResults: publicProcedure
+      .input(z.object({ labId: z.number() }))
+      .query(async ({ input }) => {
+        return await db.getTestResultsByLab(input.labId);
+      }),
+
+    // Get statistics for all labs
+    getStatistics: publicProcedure.query(async () => {
+      const labs = await db.getAllLaboratories();
+      const stats = [];
+
+      for (const lab of labs) {
+        const results = await db.getTestResultsByLab(lab.id);
+        const testTypes = new Set(results.map(r => r.testType));
+
+        for (const testType of Array.from(testTypes)) {
+          const testResults = results.filter(r => r.testType === testType);
+          const totalMarks = testResults.reduce((sum, r) => sum + r.marksAwarded, 0);
+          const possibleMarks = testResults.reduce((sum, r) => sum + r.marksPossible, 0);
+          const percentage = possibleMarks > 0 ? Math.round((totalMarks / possibleMarks) * 100) : 0;
+
+          stats.push({
+            labName: lab.name,
+            testType,
+            submissions: testResults.length,
+            percentage,
+          });
+        }
+      }
+
+      return stats;
+    }),
+
+    // Get reports for a lab
+    getLabReports: publicProcedure
+      .input(z.object({ labId: z.number() }))
+      .query(async ({ input }) => {
+        return await db.getReportsByLab(input.labId);
+      }),
+
+    // Upload a report
+    uploadReport: publicProcedure
+      .input(z.object({
+        labId: z.number(),
+        testType: z.enum(['Tuberculosis - Auramine O stain', 'Tuberculosis - Ziehl Neelsen stain', 'Hemagglutination Test', 'Hemagglutination Inhibition Test', 'Bacteria Identification', 'Brucellosis Test']),
+        year: z.number(),
+        fileName: z.string(),
+        fileUrl: z.string(),
+        fileKey: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        return await db.createReport(input.labId, input.testType, input.year, input.fileKey, input.fileUrl, input.fileName, 1);
+      }),
+
+    // Get all years
+    getAllYears: publicProcedure.query(async () => {
+      return await db.getAllYears();
+    }),
+
+    // Create a test result
+    createTestResult: publicProcedure
+      .input(z.object({
+        laboratoryId: z.number(),
+        testType: z.enum(['Tuberculosis - Auramine O stain', 'Tuberculosis - Ziehl Neelsen stain', 'Hemagglutination Test', 'Hemagglutination Inhibition Test', 'Bacteria Identification', 'Brucellosis Test']),
+        sampleId: z.string(),
+        labResult: z.string(),
+        expectedValue: z.string(),
+        marksAwarded: z.number(),
+        marksPossible: z.number(),
+        percentageScore: z.number(),
+        interpretation: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        return await db.createTestResult(
+          input.laboratoryId,
+          input.testType,
+          input.sampleId,
+          input.labResult,
+          input.expectedValue,
+          input.marksAwarded,
+          input.marksPossible,
+          input.percentageScore,
+          input.interpretation
+        );
+      }),
+  }),
+});
+
+export type AppRouter = typeof appRouter;

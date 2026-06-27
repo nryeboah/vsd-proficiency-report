@@ -1,0 +1,33 @@
+--- server/routers.ts
++++ server/routers.ts
+@@ -150,20 +150,24 @@ export const appRouter = router({
+     }),
+ 
+     // Create a test result
+     createTestResult: publicProcedure
+       .input(z.object({
+         laboratoryId: z.number(),
+         testType: z.enum(['Tuberculosis - Auramine O stain', 'Tuberculosis - Ziehl Neelsen stain', 'Hemagglutination Test', 'Hemagglutination Inhibition Test', 'Bacteria Identification', 'Brucellosis Test']),
+-        sampleId: z.string(),
+-        labResult: z.string(),
+-        expectedValue: z.string(),
+-        marksAwarded: z.number(),
+-        marksPossible: z.number(),
++        sampleId: z.string().min(1),
++        labResult: z.string().min(1),
++        expectedValue: z.string().min(1),
++        marksAwarded: z.number().min(0),
++        marksPossible: z.number().min(0.01),
+         percentageScore: z.number(),
+-        interpretation: z.string(),
++        interpretation: z.string().min(1),
+       }))
+       .mutation(async ({ input }) => {
++        // Server-side validation
++        if (input.marksAwarded > input.marksPossible) {
++          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Marks awarded cannot exceed marks possible' });
++        }
+         return await db.createTestResult(
+           input.laboratoryId,
+           input.testType,
+ 

@@ -1,0 +1,1 @@
+ALTER TABLE `reports` ADD `year` int NOT NULL;
